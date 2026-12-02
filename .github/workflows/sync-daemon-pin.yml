@@ -48,9 +48,9 @@ jobs:
           # Kept, unlike every other checkout here: this job's product is a commit
           # on that branch.
           persist-credentials: true
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.13.1
+          node-version: 26.14.0
           package-manager-cache: false
       - name: Rewrite composePreviewDaemon from the plugin's published BOM
         run: node scripts/check-daemon-pin.mjs --write
