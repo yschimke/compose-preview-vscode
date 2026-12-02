@@ -579,13 +579,9 @@ describe("uiBuilderChrome", () => {
         };
     };
 
-    it("keeps UI Builder views out of the Compose Preview container", () => {
-        const previewViews = pkg.contributes.views["compose-preview"].map(
-            (view) => view.id,
-        );
-        assert.deepStrictEqual(previewViews, [
-            "composePreview.panel",
-            "composePreview.historyPanel",
+    it("contributes its views to its own container only", () => {
+        assert.deepStrictEqual(Object.keys(pkg.contributes.views), [
+            "compose-ui-builder",
         ]);
         assert.deepStrictEqual(
             pkg.contributes.views["compose-ui-builder"].map((view) => view.id),
@@ -598,10 +594,13 @@ describe("uiBuilderChrome", () => {
             pkg.contributes.viewsContainers.activitybar.some(
                 (container) =>
                     container.id === "compose-ui-builder" &&
-                    container.when ===
-                        "config.composePreview.earlyFeatures.enabled",
+                    container.when === undefined,
             ),
-            "expected an early-access Compose UI Builder activity-bar container",
+            "expected an ungated Compose UI Builder activity-bar container: installing the extension is the opt-in",
+        );
+        assert.ok(
+            !JSON.stringify(pkg.contributes).includes("earlyFeatures"),
+            "the UI Builder extension must not depend on Compose Preview's early-features setting",
         );
     });
 

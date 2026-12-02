@@ -163,12 +163,6 @@ export class UiBuilderPreviewViewProvider
     private async load(view: vscode.WebviewView): Promise<void> {
         this.ready = false;
         const host = this.editors.host;
-        if (!host.earlyFeaturesEnabled()) {
-            view.webview.html = placeholderHtml(
-                "The UI Builder is an early feature. Enable composePreview.earlyFeatures.enabled to use it.",
-            );
-            return;
-        }
         try {
             await host.loadEditor(view.webview, "preview");
         } catch (error) {

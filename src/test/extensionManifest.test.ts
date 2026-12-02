@@ -11,14 +11,30 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 
-const manifest = JSON.parse(
-    fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"),
-) as {
+interface Manifest {
+    name: string;
+    publisher: string;
+    version: string;
     engines: { vscode: string };
     devDependencies: Record<string, string>;
     contributes: {
+        commands?: { command: string }[];
         configuration: { properties: Record<string, { scope?: string }> };
     };
+}
+
+const repoRoot = path.resolve(__dirname, "../..");
+const read = (dir: string): Manifest =>
+    JSON.parse(
+        fs.readFileSync(path.join(repoRoot, dir, "package.json"), "utf8"),
+    ) as Manifest;
+
+const manifest = read(".");
+// The extensions split out of this one, the way compose-preview-ide ships its
+// UI Builder and Simulator as separate IntelliJ plugins.
+const splitOut = {
+    "ui-builder": read("packages/ui-builder"),
+    simulator: read("packages/simulator"),
 };
 
 function parts(version: string): number[] {
@@ -79,5 +95,59 @@ describe("extension manifest", () => {
             "application",
             "maxCost caps spend on the person's own OpenRouter key",
         );
+    });
+
+    // The three extensions release together from one release-please package,
+    // and VS Code refuses an extension that declares a command or setting
+    // another installed extension already declares — so the split must never
+    // leave one in two manifests.
+    describe("split extensions", () => {
+        const all = [manifest, ...Object.values(splitOut)];
+
+        it("share one version, publisher and supported VS Code floor", () => {
+            for (const m of Object.values(splitOut)) {
+                assert.strictEqual(m.version, manifest.version, m.name);
+                assert.strictEqual(m.publisher, manifest.publisher, m.name);
+                assert.strictEqual(
+                    m.engines.vscode,
+                    manifest.engines.vscode,
+                    m.name,
+                );
+            }
+        });
+
+        it("never declare the same command or setting twice", () => {
+            const seen = new Map<string, string>();
+            for (const m of all) {
+                const ids = [
+                    ...(m.contributes.commands ?? []).map((c) => c.command),
+                    ...Object.keys(m.contributes.configuration.properties),
+                ];
+                for (const id of ids) {
+                    assert.ok(
+                        !seen.has(id),
+                        `${id} is declared by both ${seen.get(id)} and ${m.name}`,
+                    );
+                    seen.set(id, m.name);
+                }
+            }
+        });
+
+        it("leave no UI Builder contribution in Compose Preview", () => {
+            assert.ok(
+                !JSON.stringify(manifest.contributes).includes("uiBuilder"),
+                "UI Builder contributions belong to packages/ui-builder",
+            );
+        });
+
+        it("keep the simulator's CLI out of workspace settings", () => {
+            assert.strictEqual(
+                splitOut.simulator.contributes.configuration.properties[
+                    "composePreview.simulator.cliPath"
+                ].scope,
+                "machine",
+                "the simulator extension spawns the binary at this path",
+            );
+        });
     });
 });

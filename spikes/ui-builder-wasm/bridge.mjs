@@ -11,8 +11,9 @@
 //   that resolves a URL against `location` instead of the archive lands on the
 //   page origin, which serves nothing else, so it shows up as a 404 here
 //   instead of as a mystery in a webview.
-// - The extension's real HTML: `out/uiBuilderHtml.js`, compiled from
-//   `src/uiBuilderHtml.ts`, CSP and nonce included (run `npm run compile:host`).
+// - The extension's real HTML: `packages/ui-builder/out/uiBuilderHtml.js`, compiled
+//   from `packages/ui-builder/src/uiBuilderHtml.ts`, CSP and nonce included (run
+//   `npm run compile -w packages/ui-builder`).
 // - `acquireVsCodeApi`, stubbed to record what the editor posts.
 //
 // Then it plays the extension's side of the protocol: wait for `ready`, send
@@ -42,7 +43,7 @@ import { themeStyle } from "./vscode-themes.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { uiBuilderWebviewHtml } = require(
-    resolve(here, "../../out/uiBuilderHtml.js"),
+    resolve(here, "../../packages/ui-builder/out/uiBuilderHtml.js"),
 );
 
 function flag(name, fallback) {

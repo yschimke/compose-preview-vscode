@@ -61,7 +61,7 @@ what the extension's `.uid` custom editor is built on:
 ```sh
 # an archive whose ui-builder-web.json declares "hostBridge": 1
 unzip -q <compose-ui-builder>/ui-builder-web/build/distributions/compose-preview-ui-builder-web-*.zip -d out/bridge-dist
-npm run compile:host   # bridge.mjs drives the extension's real out/uiBuilderHtml.js
+npm run compile -w packages/ui-builder   # bridge.mjs drives its real out/uiBuilderHtml.js
 CHROMIUM_PATH=/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell \
   node bridge.mjs --design=<file.uid> --select=<nodeId> --edit-at=<x,y>
 node bridge.mjs --seed=wear-m3:wear-screen    # an empty file, seeded by the editor
@@ -74,7 +74,7 @@ could not answer the question before:
 | | |
 | --- | --- |
 | First frame | ~2–3 s after navigation |
-| CSP | `uiBuilderCsp` in `src/uiBuilderHtml.ts`, no violations |
+| CSP | `uiBuilderCsp` in `packages/ui-builder/src/uiBuilderHtml.ts`, no violations |
 | Requests that escaped to the page origin | none — the editor resolves everything against `<base href>` |
 | `open` → editor | a checked-in design, or an empty file seeded from `UiBuilderNewDesignSeed` |
 | editor → `changed` | on every edit, and on undo |

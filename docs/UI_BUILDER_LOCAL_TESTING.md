@@ -24,15 +24,13 @@ You need Node 22+, a VS Code (stable) on `PATH` as `code`, and network access to
 
 - `github.com`, for the clone and the editor download (~20 MB, once);
 - `ui.coo.ee`, for the catalog capability list on first open (cached after that);
-- the npm registry (`registry.npmjs.org`), for `npm ci`;
-- the VS Code Marketplace, to install the extension's `vscjava.vscode-gradle`
-  dependency.
+- the npm registry (`registry.npmjs.org`), for `npm ci`.
 
 ```sh
 git clone https://github.com/yschimke/compose-preview-vscode.git
 cd compose-preview-vscode
 npm ci
-npm run package                      # writes compose-preview-<version>.vsix
+npm run package -w packages/ui-builder   # writes packages/ui-builder/compose-ui-builder-<version>.vsix
 ```
 
 Use a **fresh profile** so no other extension or old setting interferes. Install
@@ -41,25 +39,19 @@ open the sample designs **as a folder**. The extension does not activate without
 a workspace folder.
 
 ```sh
-code --profile ui-builder-test --install-extension compose-preview-*.vsix --force
+code --profile ui-builder-test --install-extension packages/ui-builder/compose-ui-builder-*.vsix --force
 code --profile ui-builder-test docs/ui-builder-testing
 ```
 
-The extension declares `vscjava.vscode-gradle` as a dependency, so VS Code
-installs that too; nothing Gradle-related is needed for the UI Builder.
-
-In that window, turn on early features, which the UI Builder is behind:
-
-```jsonc
-// Settings (JSON), user scope
-"composePreview.earlyFeatures.enabled": true
-```
+The UI Builder is its own extension (Compose UI Builder), separate from Compose
+Preview, and has no dependencies: nothing Gradle-related is installed or needed.
+Installing it is the opt-in; there is no early-features switch to turn on.
 
 For a local catalog server, set `composePreview.uiBuilder.catalogsUrl` to its
 `/api/ui-builder/v1/requests` endpoint. The editor archive supplies the UI;
 the catalog comes from the server that composes the published catalog files.
 
-Keep **View → Output → "Compose Preview"** open throughout. Every UI Builder line
+Keep **View → Output → "Compose UI Builder"** open throughout. Every UI Builder line
 there starts with `[ui-builder]`, and the first one names the editor version and
 where it came from:
 
@@ -132,7 +124,7 @@ it says 📸.
 | A3 | Time it: from opening the file to the canvas painting, second time (archive cached). | A few seconds. Report the number. |
 | A4 | Check the Output channel. | `[ui-builder] editor 3.50.0 from release 3.50.0`, and no `page error` lines. |
 | A5 | Close and reopen the file. | Opens again with no second download. |
-| A6 | Turn `composePreview.earlyFeatures.enabled` off, then open the file. | A page saying the UI Builder is early access, with **Enable early features** and **Open as text** buttons. Both work. Turn the setting back on. |
+| A6 | Set `composePreview.earlyFeatures.enabled` to `false`, then reopen the file. | It still opens in the UI Builder: that setting is Compose Preview's and no longer gates the UI Builder. |
 
 ### B. VS Code chrome (the editor's toolbar and rails)
 

@@ -1,19 +1,18 @@
 import { ChildProcess, spawn } from "child_process";
 import * as readline from "readline";
+import type {
+    SimulatorDeviceInfo,
+    SimulatorProfile,
+    SimulatorProfileId,
+} from "../api";
+
+export type { SimulatorDeviceInfo, SimulatorProfile, SimulatorProfileId };
 
 /**
- * Pure-Node (vscode-free) simulator process lifecycle and ADB device picker
- * helpers for VS Code. Mirrors `compose-preview-ide`'s `DeviceProvisionerPlugin`
- * contract (`compose-preview android-simulator --adb --control stdio`).
+ * Pure-Node (vscode-free) simulator process lifecycle. Mirrors
+ * `compose-preview-ide`'s simulator plugin (`SimulatorManagerService`), which
+ * drives the same `compose-preview android-simulator --adb --control stdio`.
  */
-
-export type SimulatorProfileId = "phone" | "wear";
-
-export interface SimulatorProfile {
-    readonly id: SimulatorProfileId;
-    readonly displayName: string;
-    readonly formFactorArg?: string;
-}
 
 export const SIMULATOR_PROFILES: ReadonlyArray<SimulatorProfile> = [
     {
@@ -29,39 +28,6 @@ export const SIMULATOR_PROFILES: ReadonlyArray<SimulatorProfile> = [
 
 export function getSimulatorProfile(id: SimulatorProfileId): SimulatorProfile {
     return SIMULATOR_PROFILES.find((p) => p.id === id) ?? SIMULATOR_PROFILES[0];
-}
-
-/**
- * Metadata emitted by `compose-preview android-simulator --adb --control stdio`
- * once the virtual ADB/console/gRPC ports are listening and registered with ADB.
- */
-export interface SimulatorDeviceInfo {
-    readonly serial: string;
-    readonly adbPort: number;
-    readonly consolePort: number;
-    readonly grpcPort: number | null;
-    readonly avdName: string | null;
-    readonly formFactor: string;
-}
-
-export interface AdbDevice {
-    readonly serial: string;
-    readonly state: string;
-    readonly model: string | null;
-    readonly device: string | null;
-    readonly product: string | null;
-}
-
-export type SelectedDeviceTarget =
-    | { kind: "simulator"; profile: SimulatorProfileId }
-    | { kind: "adb"; serial: string; label: string };
-
-export interface DevicePickerEntry {
-    readonly label: string;
-    readonly description: string;
-    readonly detail?: string;
-    readonly target: SelectedDeviceTarget | { kind: "stopSimulators" };
-    readonly picked: boolean;
 }
 
 /**
@@ -139,148 +105,6 @@ export function buildSimulatorLaunchArgs(
         args.push("--sdk", String(opts.apiLevel));
     }
     return args;
-}
-
-/**
- * Parses `adb devices -l` output into structured entries. Ignores the header
- * line, daemon startup banners, and blank lines.
- */
-export function parseAdbDevicesOutput(stdout: string): AdbDevice[] {
-    const out: AdbDevice[] = [];
-    for (const rawLine of stdout.split(/\r?\n/)) {
-        const line = rawLine.trim();
-        if (
-            !line ||
-            line.startsWith("List of devices") ||
-            line.startsWith("*")
-        ) {
-            continue;
-        }
-        const tokens = line.split(/\s+/);
-        if (tokens.length < 2) {
-            continue;
-        }
-        const [serial, state, ...rest] = tokens;
-        let model: string | null = null;
-        let device: string | null = null;
-        let product: string | null = null;
-        for (const token of rest) {
-            const eq = token.indexOf(":");
-            if (eq <= 0) continue;
-            const key = token.slice(0, eq);
-            const value = token.slice(eq + 1);
-            if (!value) continue;
-            if (key === "model") model = value.replace(/_/g, " ");
-            else if (key === "device") device = value;
-            else if (key === "product") product = value;
-        }
-        out.push({ serial, state, model, device, product });
-    }
-    return out;
-}
-
-export function formatAdbDeviceLabel(device: AdbDevice): string {
-    return device.model || device.device || device.serial;
-}
-
-export function formatSelectedDeviceStatus(
-    selected: SelectedDeviceTarget | null,
-    runningSimulators: ReadonlyMap<SimulatorProfileId, SimulatorDeviceInfo>,
-): { text: string; tooltip: string } {
-    if (!selected) {
-        return {
-            text: "$(device-mobile) Select Device",
-            tooltip:
-                "Compose Preview: choose a physical Android device, emulator, or on-demand Compose Preview Simulator",
-        };
-    }
-    if (selected.kind === "simulator") {
-        const spec = getSimulatorProfile(selected.profile);
-        const running = runningSimulators.get(selected.profile);
-        const suffix = running ? ` (${running.serial})` : "";
-        return {
-            text: `$(device-mobile) ${spec.displayName}`,
-            tooltip: running
-                ? `${spec.displayName} running on ${running.serial} — click to switch or stop`
-                : `${spec.displayName} (starts on demand when launching) — click to switch`,
-        };
-    }
-    return {
-        text: `$(device-mobile) ${selected.label}`,
-        tooltip: `Compose Preview target device: ${selected.label} (${selected.serial}) — click to switch`,
-    };
-}
-
-/**
- * Builds the QuickPick items combining online ADB devices with on-demand
- * Compose Preview Simulator entries (Phone & Wear) and a Stop item whenever
- * at least one simulator is active or starting.
- */
-export function buildDevicePickerItems(opts: {
-    adbDevices: ReadonlyArray<AdbDevice>;
-    runningSimulators: ReadonlyMap<SimulatorProfileId, SimulatorDeviceInfo>;
-    startingProfiles?: ReadonlySet<SimulatorProfileId>;
-    selectedTarget: SelectedDeviceTarget | null;
-}): DevicePickerEntry[] {
-    const items: DevicePickerEntry[] = [];
-    const starting = opts.startingProfiles ?? new Set<SimulatorProfileId>();
-    const ownedSerials = new Map<string, SimulatorProfileId>();
-    for (const [profile, info] of opts.runningSimulators.entries()) {
-        ownedSerials.set(info.serial, profile);
-    }
-
-    // 1. Compose Preview Simulator virtual targets (always selectable, before or after launch).
-    for (const spec of SIMULATOR_PROFILES) {
-        const running = opts.runningSimulators.get(spec.id);
-        const isStarting = starting.has(spec.id);
-        const picked =
-            opts.selectedTarget?.kind === "simulator" &&
-            opts.selectedTarget.profile === spec.id;
-        items.push({
-            label: `$(vm) ${spec.displayName}`,
-            description: running
-                ? `Running (${running.serial})`
-                : isStarting
-                  ? "Starting…"
-                  : "Virtual — starts on demand",
-            detail: running
-                ? `ADB port ${running.adbPort}${running.grpcPort ? ` · gRPC ${running.grpcPort}` : ""}`
-                : "Launches `compose-preview android-simulator --adb` automatically on launch",
-            target: { kind: "simulator", profile: spec.id },
-            picked,
-        });
-    }
-
-    // 2. Other connected ADB devices / regular AVD emulators (excluding our own simulator serials).
-    for (const device of opts.adbDevices) {
-        if (ownedSerials.has(device.serial)) continue;
-        if (device.state !== "device") continue;
-        const friendly = formatAdbDeviceLabel(device);
-        const picked =
-            opts.selectedTarget?.kind === "adb" &&
-            opts.selectedTarget.serial === device.serial;
-        items.push({
-            label: `$(device-mobile) ${friendly}`,
-            description: device.serial,
-            detail: device.product
-                ? `ADB device (${device.product})`
-                : "ADB device",
-            target: { kind: "adb", serial: device.serial, label: friendly },
-            picked,
-        });
-    }
-
-    // 3. Stop action when any simulator is running or starting.
-    if (opts.runningSimulators.size > 0 || starting.size > 0) {
-        items.push({
-            label: "$(debug-stop) Stop Compose Preview Simulators",
-            description: "Shut down running simulator ADB process(es)",
-            target: { kind: "stopSimulators" },
-            picked: false,
-        });
-    }
-
-    return items;
 }
 
 interface RunningEntry {

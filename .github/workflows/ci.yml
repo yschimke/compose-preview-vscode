@@ -53,4 +53,4 @@ jobs:
       - name: Integration tests (xvfb)
         run: xvfb-run -a npm run test:electron
       - name: Package
-        run: npm run package
+        run: npm run package:all

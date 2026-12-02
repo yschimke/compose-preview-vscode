@@ -10,7 +10,7 @@
 //    storage and verified against its sha256 before a byte of it is unpacked.
 //
 // Not bundled in the VSIX: the archive is ~20 MB zipped and ~90 MB unpacked,
-// and every user would pay for a feature behind the early-features switch.
+// and every user would pay for it before ever opening a design.
 //
 // Either way the archive must declare a host-bridge version this extension
 // speaks (`hostBridge` in its `ui-builder-web.json`); an editor without the

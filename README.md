@@ -153,8 +153,7 @@ related information.
 | `Compose Preview: Browse Google Fonts`                    | Open the Google Fonts browser: search, download, and live-customise fonts.                                   |
 | `Compose Preview: Check Design Guidelines`                | Check the active file's previews against the catalog's design guidelines; findings go to the Problems panel. |
 | `Compose Preview: Set OpenRouter Key (Design Guidelines)` | Store the OpenRouter key the design-guidelines check uses, in the OS keychain.                               |
-| `Compose Preview: Select Android Device / Simulator…`     | Pick a connected ADB device or an on-demand Compose Preview Simulator (Phone / Wear) for launching previews. |
-| `Compose Preview: Stop Compose Preview Simulators`        | Stop any running `compose-preview android-simulator --adb` processes started by this extension.              |
+| `Compose Preview: Select Android Device / Simulator…`     | Pick a connected ADB device or, with the Compose Preview Simulator extension, an on-demand simulator.        |
 
 ### Settings
 
@@ -166,6 +165,20 @@ related information.
 | `composePreview.guidelines.maxCost` | `0.1`                          | Stop a design-guidelines check after this many US dollars. User settings only; a workspace cannot raise it.                                                                                                                                                                                                                                      |
 | `composePreview.guidelines.surface` | `auto`                         | Which of the catalog's rules to ask: `auto`, `screen`, `widget` or `component`.                                                                                                                                                                                                                                                                  |
 | `composePreview.logging.level`      | `normal`                       | Verbosity for the "Compose Preview" output channel. `quiet` shows only errors and the BUILD outcome; `normal` keeps active task headers and summary lines but drops UP-TO-DATE/SKIPPED noise, configuration-cache bookkeeping, and dedupes the repeated Roborazzi ActionBar warnings; `verbose` shows every line from Gradle and the daemon.     |
+
+## Companion extensions
+
+Like the [IntelliJ plugins](https://github.com/yschimke/compose-preview-ide),
+the UI Builder and the simulator ship separately, from this repository and on
+the same version. Install them only if you want them:
+
+- **[Compose UI Builder](https://marketplace.visualstudio.com/items?itemName=yuri-schimke.compose-ui-builder)**
+  — the `.uid` visual editor with Design Layers and Design Preview. It needs no
+  Gradle build. Up to 1.52.0 it was an early feature of this extension.
+- **[Compose Preview Simulator](https://marketplace.visualstudio.com/items?itemName=yuri-schimke.compose-preview-simulator)**
+  — phone and Wear simulators backed by the `compose-preview` CLI. When it is
+  installed, **Select Android Device / Simulator…** and **Launch on Device**
+  offer its devices beside your ADB devices.
 
 ## Links
 

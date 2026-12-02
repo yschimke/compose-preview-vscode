@@ -1,0 +1,67 @@
+{
+    "name": "compose-preview-simulator",
+    "displayName": "Compose Preview Simulator",
+    "description": "Run Compose Preview Simulator phone and Wear devices from VS Code, backed by the compose-preview CLI.",
+    "version": "1.52.0",
+    "publisher": "yuri-schimke",
+    "license": "Apache-2.0",
+    "icon": "media/icon.png",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/yschimke/compose-preview-vscode.git"
+    },
+    "engines": {
+        "vscode": "^1.115.0"
+    },
+    "categories": [
+        "Visualization"
+    ],
+    "keywords": [
+        "compose",
+        "android",
+        "simulator",
+        "emulator",
+        "adb",
+        "wear-os"
+    ],
+    "activationEvents": [],
+    "main": "./out/extension.js",
+    "contributes": {
+        "commands": [
+            {
+                "command": "composePreview.simulator.startPhone",
+                "title": "Start Compose Preview Simulator (Phone)",
+                "category": "Compose Preview Simulator",
+                "icon": "$(vm)"
+            },
+            {
+                "command": "composePreview.simulator.startWear",
+                "title": "Start Compose Preview Simulator (Wear)",
+                "category": "Compose Preview Simulator",
+                "icon": "$(watch)"
+            },
+            {
+                "command": "composePreview.stopSimulators",
+                "title": "Stop Compose Preview Simulators",
+                "category": "Compose Preview Simulator",
+                "icon": "$(debug-stop)"
+            }
+        ],
+        "configuration": {
+            "title": "Compose Preview Simulator",
+            "properties": {
+                "composePreview.simulator.cliPath": {
+                    "type": "string",
+                    "default": "",
+                    "scope": "machine",
+                    "markdownDescription": "Absolute path to the `compose-preview` CLI that runs `android-simulator`. Empty (default) falls back to a user-level `composePreview.bundleCliPath` (the setting the Compose Preview extension used before the simulator moved here), then `$COMPOSE_PREVIEW_CLI`, then `compose-preview` on PATH. User (or remote machine) settings only, so a workspace cannot point it at another binary."
+                }
+            }
+        }
+    },
+    "scripts": {
+        "compile": "tsc -p ./",
+        "test": "npm run compile && mocha",
+        "package": "npm run compile && vsce package --no-dependencies"
+    }
+}
