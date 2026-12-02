@@ -23,7 +23,6 @@ import {
 } from "./spatialRenderLoader";
 import { BundleViewerPanel } from "./bundleViewerPanel";
 import { FontBrowserPanel } from "./fontBrowserPanel";
-import { registerUiBuilder } from "./uiBuilder";
 import { isLikelyBundle } from "./bundleFormat";
 import { PreviewRegistry } from "./previewRegistry";
 import { PreviewGutterDecorations } from "./previewGutterDecorations";
@@ -147,13 +146,18 @@ import {
 import { BundleCliNotFoundError, locateBundleCli } from "./bundleRender";
 import {
     AdbDevice,
+    SIMULATOR_EXTENSION_ID,
     SelectedDeviceTarget,
-    SimulatorProcessManager,
+    SimulatorView,
     buildDevicePickerItems,
     formatSelectedDeviceStatus,
-    getSimulatorProfile,
     parseAdbDevicesOutput,
-} from "./simulatorDevice";
+    simulatorDisplayName,
+} from "./deviceTarget";
+import type {
+    ComposePreviewSimulatorApi,
+    SimulatorProfileId,
+} from "../packages/simulator/api";
 import {
     hasFreshRenderStamp,
     writeRenderFreshnessStamp,
@@ -217,7 +221,13 @@ let continuousCompileManager: ContinuousCompileManager | null = null;
 let daemonStatusItem: vscode.StatusBarItem | null = null;
 let interactiveStatusItem: vscode.StatusBarItem | null = null;
 let deviceStatusItem: vscode.StatusBarItem | null = null;
-let simulatorProcessManager: SimulatorProcessManager | null = null;
+/**
+ * The Compose Preview Simulator extension's API, when it is installed and
+ * active. That extension owns the simulator processes; this one only offers its
+ * devices as launch targets. See packages/simulator/api.d.ts.
+ */
+let simulatorApi: ComposePreviewSimulatorApi | null = null;
+let simulatorApiChangeSub: { dispose(): void } | null = null;
 let selectedDeviceTarget: SelectedDeviceTarget | null = null;
 let extensionWorkspaceState: vscode.Memento | null = null;
 const SELECTED_DEVICE_STATE_KEY = "composePreview.selectedDeviceTarget";
@@ -816,6 +826,12 @@ export interface ComposePreviewTestApi {
      * that the webview never re-emits.
      */
     isWebviewReady(): boolean;
+    /**
+     * (Re)connects to the Compose Preview Simulator extension and returns the
+     * `apiVersion` this extension bound, or `null` when it is absent or its
+     * API was refused.
+     */
+    connectSimulator(): Promise<number | null>;
 }
 
 /** Captured messages for [ComposePreviewTestApi.getPostedMessages]. Only
@@ -1101,10 +1117,6 @@ export async function activate(
     outputChannel.appendLine(
         `[startup] compose-preview v${extVersion} loaded from ${extPath}`,
     );
-
-    // Registered before anything Gradle-shaped: a `.uid` design needs no
-    // Gradle build, no plugin and no daemon to open in the UI Builder.
-    registerUiBuilder(context, (msg) => outputChannel.appendLine(msg));
 
     const isTestMode = process.env.COMPOSE_PREVIEW_TEST_MODE === "1";
 
@@ -1706,18 +1718,18 @@ export async function activate(
             SELECTED_DEVICE_STATE_KEY,
             null,
         ) ?? null;
-    simulatorProcessManager = new SimulatorProcessManager();
     deviceStatusItem = vscode.window.createStatusBarItem(
         vscode.StatusBarAlignment.Left,
         87,
     );
     deviceStatusItem.command = "composePreview.selectDevice";
     context.subscriptions.push(deviceStatusItem);
-    const simChangeSub = simulatorProcessManager.onDidChange(() =>
-        updateDeviceStatusItem(),
+    context.subscriptions.push(
+        vscode.extensions.onDidChange(() => void connectSimulatorExtension()),
+        { dispose: () => simulatorApiChangeSub?.dispose() },
     );
-    context.subscriptions.push({ dispose: () => simChangeSub.dispose() });
     updateDeviceStatusItem();
+    void connectSimulatorExtension();
     dataExtensionTracker = new DataExtensionProgressTracker({
         onProgress: (post) => {
             // Don't fight a real refresh for the slim bar — its phase labels
@@ -2348,9 +2360,6 @@ export async function activate(
         vscode.commands.registerCommand("composePreview.selectDevice", () =>
             selectDeviceTargetCommand(),
         ),
-        vscode.commands.registerCommand("composePreview.stopSimulators", () =>
-            stopSimulatorsCommand(),
-        ),
         vscode.commands.registerCommand(
             "composePreview.openBundle",
             (resource?: vscode.Uri) => {
@@ -2681,6 +2690,10 @@ export async function activate(
 
     if (isTestMode) {
         const testApi: ComposePreviewTestApi = {
+            async connectSimulator(): Promise<number | null> {
+                await connectSimulatorExtension();
+                return simulatorApi?.apiVersion ?? null;
+            },
             injectGradleApi(api: GradleApi): void {
                 // Preserve the activation-time argsProvider — without
                 // `--init-script <path>` Gradle never sees the
@@ -2898,7 +2911,6 @@ export function deactivate() {
     // stdin to each worker's `gradle --continuous` subprocess; falls back
     // to SIGTERM after a grace window if Gradle is wedged.
     void continuousCompileManager?.disposeAll();
-    void simulatorProcessManager?.dispose();
     disposePreviewMainBatches();
 }
 
@@ -7104,11 +7116,55 @@ async function runLivePreviewDiff(
  * `parameterProviderIndex`) are forwarded too, so a parameterised preview
  * lands on the right provider value rather than the first one.
  */
+function simulatorView(): SimulatorView | null {
+    const api = simulatorApi;
+    if (!api) return null;
+    return {
+        profiles: api.profiles,
+        running: api.runningSnapshot(),
+        starting: api.startingProfiles(),
+    };
+}
+
+/**
+ * (Re)binds [simulatorApi] to the Compose Preview Simulator extension: on
+ * activation, and whenever extensions are installed, enabled or removed. Only
+ * an API version this extension was built against is accepted.
+ */
+async function connectSimulatorExtension(): Promise<void> {
+    const ext = vscode.extensions.getExtension<ComposePreviewSimulatorApi>(
+        SIMULATOR_EXTENSION_ID,
+    );
+    let api: ComposePreviewSimulatorApi | null = null;
+    if (ext) {
+        try {
+            const exports = ext.isActive ? ext.exports : await ext.activate();
+            if (exports?.apiVersion === 1) {
+                api = exports;
+            } else {
+                logLine(
+                    `Compose Preview Simulator API version ${String(exports?.apiVersion)} is not supported; update Compose Preview.`,
+                );
+            }
+        } catch (e: unknown) {
+            logLine(
+                `Compose Preview Simulator failed to activate: ${e instanceof Error ? e.message : String(e)}`,
+            );
+        }
+    }
+    if (api === simulatorApi) return;
+    simulatorApiChangeSub?.dispose();
+    simulatorApi = api;
+    simulatorApiChangeSub =
+        api?.onDidChange(() => updateDeviceStatusItem()) ?? null;
+    updateDeviceStatusItem();
+}
+
 function updateDeviceStatusItem(): void {
     if (!deviceStatusItem) {
         return;
     }
-    const running = simulatorProcessManager?.runningSnapshot() ?? new Map();
+    const simulator = simulatorView();
     const hasAndroidApps =
         gradleService !== null &&
         collectAndroidApplicationModules(
@@ -7118,13 +7174,13 @@ function updateDeviceStatusItem(): void {
     if (
         !hasAndroidApps &&
         !selectedDeviceTarget &&
-        running.size === 0 &&
-        (simulatorProcessManager?.startingProfiles().size ?? 0) === 0
+        (simulator?.running.size ?? 0) === 0 &&
+        (simulator?.starting.size ?? 0) === 0
     ) {
         deviceStatusItem.hide();
         return;
     }
-    const status = formatSelectedDeviceStatus(selectedDeviceTarget, running);
+    const status = formatSelectedDeviceStatus(selectedDeviceTarget, simulator);
     deviceStatusItem.text = status.text;
     deviceStatusItem.tooltip = status.tooltip;
     deviceStatusItem.show();
@@ -7154,11 +7210,9 @@ async function pickDeviceTarget(
     adbPath: string,
 ): Promise<SelectedDeviceTarget | null> {
     const adbDevices = await queryAdbDevices(adbPath);
-    const manager = simulatorProcessManager;
     const items = buildDevicePickerItems({
         adbDevices,
-        runningSimulators: manager?.runningSnapshot() ?? new Map(),
-        startingProfiles: manager?.startingProfiles() ?? new Set(),
+        simulator: simulatorView(),
         selectedTarget: selectedDeviceTarget,
     });
     const picked = await vscode.window.showQuickPick(items, {
@@ -7175,54 +7229,52 @@ async function pickDeviceTarget(
         await stopSimulatorsCommand();
         return null;
     }
+    if (picked.target.kind === "installSimulator") {
+        await vscode.commands.executeCommand(
+            "workbench.extensions.search",
+            `@id:${SIMULATOR_EXTENSION_ID}`,
+        );
+        return null;
+    }
     await setSelectedDeviceTarget(picked.target);
     return picked.target;
 }
 
 async function startSelectedSimulator(
-    profile: "phone" | "wear",
+    profile: SimulatorProfileId,
     progress?: vscode.Progress<{ message?: string }>,
 ): Promise<string | null> {
-    const manager = simulatorProcessManager;
-    if (!manager) {
+    const api = simulatorApi;
+    const name = simulatorDisplayName(profile, simulatorView());
+    if (!api) {
+        const choice = await vscode.window.showErrorMessage(
+            `Compose Preview: ${name} needs the Compose Preview Simulator extension.`,
+            "Get Compose Preview Simulator",
+        );
+        if (choice) {
+            await vscode.commands.executeCommand(
+                "workbench.extensions.search",
+                `@id:${SIMULATOR_EXTENSION_ID}`,
+            );
+        }
         return null;
     }
-    const existing = manager.runningInfo(profile);
+    const existing = api.runningInfo(profile);
     if (existing) {
         return existing.serial;
     }
-    const spec = getSimulatorProfile(profile);
-    let cliPath: string;
+    progress?.report({ message: `Starting ${name}…` });
     try {
-        cliPath = await locateBundleCli();
-    } catch (e: unknown) {
-        const msg =
-            e instanceof BundleCliNotFoundError
-                ? e.message
-                : e instanceof Error
-                  ? e.message
-                  : String(e);
-        vscode.window.showErrorMessage(
-            `Compose Preview: cannot start ${spec.displayName} — ${msg}`,
-        );
-        return null;
-    }
-    progress?.report({ message: `Starting ${spec.displayName}…` });
-    try {
-        const info = await manager.start({
-            cliExecutable: cliPath,
-            profile,
+        const info = await api.start(profile, {
             cwd: gradleService?.workspaceRoot,
             onLog: (line) => logLine(`[simulator:${profile}] ${line}`),
         });
-        logLine(
-            `${spec.displayName} ready on ${info.serial} (adb:${info.adbPort})`,
-        );
+        logLine(`${name} ready on ${info.serial} (adb:${info.adbPort})`);
         return info.serial;
     } catch (e: unknown) {
         const m = e instanceof Error ? e.message : String(e);
         vscode.window.showErrorMessage(
-            `Compose Preview: failed to start ${spec.displayName} — ${m}`,
+            `Compose Preview: failed to start ${name} — ${m}`,
         );
         return null;
     }
@@ -7238,25 +7290,23 @@ async function selectDeviceTargetCommand(): Promise<void> {
         return;
     }
     if (chosen.kind === "simulator") {
-        const spec = getSimulatorProfile(chosen.profile);
-        const alreadyRunning = simulatorProcessManager?.runningInfo(
-            chosen.profile,
-        );
+        const name = simulatorDisplayName(chosen.profile, simulatorView());
+        const alreadyRunning = simulatorApi?.runningInfo(chosen.profile);
         if (alreadyRunning) {
             vscode.window.showInformationMessage(
-                `Compose Preview: target set to ${spec.displayName} (${alreadyRunning.serial}).`,
+                `Compose Preview: target set to ${name} (${alreadyRunning.serial}).`,
             );
             return;
         }
         const choice = await vscode.window.showInformationMessage(
-            `Compose Preview: target set to ${spec.displayName} (starts automatically on launch).`,
+            `Compose Preview: target set to ${name} (starts automatically on launch).`,
             "Start Now",
         );
         if (choice === "Start Now") {
             await vscode.window.withProgress(
                 {
                     location: vscode.ProgressLocation.Notification,
-                    title: `Starting ${spec.displayName}…`,
+                    title: `Starting ${name}…`,
                     cancellable: false,
                 },
                 async (progress) => {
@@ -7266,7 +7316,7 @@ async function selectDeviceTargetCommand(): Promise<void> {
                     );
                     if (serial) {
                         vscode.window.showInformationMessage(
-                            `${spec.displayName} is ready on ${serial}.`,
+                            `${name} is ready on ${serial}.`,
                         );
                     }
                 },
@@ -7280,10 +7330,10 @@ async function selectDeviceTargetCommand(): Promise<void> {
 }
 
 async function stopSimulatorsCommand(): Promise<void> {
-    if (!simulatorProcessManager) {
+    if (!simulatorApi) {
         return;
     }
-    await simulatorProcessManager.stopAll();
+    await simulatorApi.stopAll();
     updateDeviceStatusItem();
     vscode.window.showInformationMessage(
         "Compose Preview: stopped running Compose Preview Simulators.",

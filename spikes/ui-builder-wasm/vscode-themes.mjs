@@ -2,7 +2,7 @@
 // the two default themes (Dark Modern, Light Modern), so bridge.mjs can show
 // the editor themed the way it is inside VS Code without VS Code.
 //
-// Only the colours src/uiBuilderHtml.ts reads. Values are the themes' own.
+// Only the colours packages/ui-builder/src/uiBuilderHtml.ts reads. Values are the themes' own.
 export const VSCODE_THEMES = {
     dark: {
         "editor-background": "#1f1f1f",

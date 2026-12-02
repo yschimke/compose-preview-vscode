@@ -1,4 +1,4 @@
-// Registers the early-access Compose UI Builder: the `.uid` custom editor and
+// Registers the Compose UI Builder: the `.uid` custom editor and
 // the two side-bar views that follow it. See uiBuilderEditorProvider.ts.
 
 import * as vscode from "vscode";
@@ -105,9 +105,6 @@ export function registerUiBuilder(
             if (
                 event.affectsConfiguration(
                     "composePreview.uiBuilder.webDistPath",
-                ) ||
-                event.affectsConfiguration(
-                    "composePreview.earlyFeatures.enabled",
                 )
             ) {
                 reloadAll();

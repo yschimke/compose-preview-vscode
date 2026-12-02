@@ -1,8 +1,9 @@
 # AGENTS.md
 
 The VS Code extension for [Compose Preview](https://github.com/yschimke/compose-ai-tools).
-This repository is **only** the extension: TypeScript, its webview, its Playwright
-harness and its fixtures. Everything it drives is a **published artifact** from
+This repository is **only** the extensions — Compose Preview, plus the Compose UI
+Builder and Compose Preview Simulator split out of it (see below): TypeScript, the
+webview, the Playwright harness and its fixtures. Everything it drives is a **published artifact** from
 somewhere else, and "somewhere else" is now three repositories on three release
 trains:
 
@@ -60,15 +61,48 @@ have skewed. Run it after bumping `composeAiPlugin`; it prints the value to use.
 `scripts/check-daemon-launch-schema.mjs` keeps reading its schema metadata at
 `composeAiPlugin`.
 
+## Three extensions, one repository
+
+The extension is split the way
+[compose-preview-ide](https://github.com/yschimke/compose-preview-ide) splits its
+IntelliJ plugins, so each feature installs on its own:
+
+| Extension | ID | Source | Depends on |
+| --- | --- | --- | --- |
+| **Compose Preview** | `yuri-schimke.compose-preview` | the repo root (`src/`) | `vscjava.vscode-gradle` |
+| **Compose UI Builder** | `yuri-schimke.compose-ui-builder` | `packages/ui-builder` | nothing |
+| **Compose Preview Simulator** | `yuri-schimke.compose-preview-simulator` | `packages/simulator` | nothing |
+
+- **Compose Preview stays at the root on purpose.** Moving it under `packages/`
+  would rewrite every path the harness, the protocol-fixture scripts, Renovate's
+  custom manager and the workflows depend on, for no change in behaviour. The
+  other two are npm workspaces (`"workspaces": ["packages/*"]`) and share the
+  root's `node_modules` and devDependencies.
+- **No runtime code is shared.** The UI Builder needs nothing from Compose Preview.
+  Compose Preview reaches the simulator only through the API its `activate()`
+  returns, typed by `packages/simulator/api.d.ts` and imported with `import type`.
+  Change that contract compatibly; a breaking change bumps `apiVersion`, which
+  `connectSimulatorExtension()` in `src/extension.ts` checks. Without the simulator,
+  the device picker offers ADB devices and an entry to install it.
+- **A command or setting lives in exactly one manifest.** VS Code refuses an
+  extension that declares one another installed extension already declares. The
+  moved ones kept their IDs (`composePreview.uiBuilder.*`,
+  `composePreview.stopSimulators`) so keybindings and settings carry over;
+  `src/test/extensionManifest.test.ts` fails on a duplicate.
+- **One version.** All three release together on the root's version; see
+  [Releasing](#releasing).
+
 ## Commands
 
 ```sh
 npm ci
 npm run compile          # host + webview; regenerates src/version.generated.ts
-npm test                 # mocha unit/integration
+npm test                 # mocha unit/integration, then each workspace's tests
 npm run test:electron    # VS Code integration tests (xvfb-run -a … on Linux)
 npm run format           # prettier, --tab-width 4; format:check is a CI gate
-npm run package          # vsce package
+npm run package          # vsce package, Compose Preview only
+npm run package:all      # all three VSIXes (CI and release run this)
+npm run compile -w packages/ui-builder   # one workspace at a time
 ```
 
 Harness (Playwright, captures into `preview-harness/out/`):
@@ -136,26 +170,28 @@ plugin's version. Do not hand-edit it. Bump the pins, then run
 `scripts/sync-protocol-fixtures.sh`, and commit them together — the `Protocol
 Fixtures` workflow checks them against each other and fails on any difference.
 
-## The UI Builder (early access)
+## The UI Builder (`packages/ui-builder`)
 
 `.uid` files open in a custom text editor running the
 [compose-ui-builder](https://github.com/yschimke/compose-ui-builder) Kotlin/Wasm
 editor, split the way that repository's IntelliJ plugin splits it: the **editor**
-tab is the canvas and inspector, and two **views** in the Compose Preview side bar
-follow the focused design — Design Layers (a native tree built from the document)
-and Design Preview (the same Wasm archive in its `preview` role). Behind
-`composePreview.earlyFeatures.enabled`. Start at `src/uiBuilderEditorProvider.ts`.
+tab is the canvas and inspector, and two **views** in the Compose UI Builder side
+bar follow the focused design — Design Layers (a native tree built from the
+document) and Design Preview (the same Wasm archive in its `preview` role).
+Installing the extension is the opt-in: it no longer reads Compose Preview's
+`composePreview.earlyFeatures.enabled`. Start at
+`packages/ui-builder/src/uiBuilderEditorProvider.ts`.
 
 - **The TextDocument is the design.** Editor edits become WorkspaceEdits
-  (`src/uiBuilderSync.ts`), so dirty state, save, revert, hot exit and SCM diffs are
+  (`packages/ui-builder/src/uiBuilderSync.ts`), so dirty state, save, revert, hot exit and SCM diffs are
   VS Code's. The editor and this extension speak compose-ui-builder's host bridge
   (`HostBridgeApp.kt` there), versioned by `hostBridge` in the archive's
-  `ui-builder-web.json`; `SUPPORTED_HOST_BRIDGE` in `src/uiBuilderDist.ts` is this
+  `ui-builder-web.json`; `SUPPORTED_HOST_BRIDGE` in `packages/ui-builder/src/uiBuilderDist.ts` is this
   side of that contract.
 - **The archive is not in the VSIX.** It is ~20 MB zipped and ~90 MB unpacked. It
   comes from `composePreview.uiBuilder.webDistPath` (a checkout's
   `:ui-builder-web:webArchive` zip, or an unpacked directory), else the release
-  pinned in `src/uiBuilderPin.ts`, downloaded once and checked against its sha256.
+  pinned in `packages/ui-builder/src/uiBuilderPin.ts`, downloaded once and checked against its sha256.
   Bump that pin like `plugin-version.json`: in its own change, with the asset's
   sha256. A release older than the bridge is refused with a message naming the
   setting.
@@ -192,8 +228,14 @@ anything here changing.
 
 Merging the `chore(main): release X.Y.Z` pull request is the entire release.
 release-please keeps that PR up to date from conventional-commit history; merging
-it cuts the tag, creates the GitHub Release, then `release.yml` builds the VSIX,
-attaches it, and publishes to both marketplaces.
+it cuts the tag, creates the GitHub Release, then `release.yml` builds the three
+VSIXes, attaches them, and publishes each to both marketplaces.
+
+All three extensions carry the root's version. release-please's `node` strategy
+only bumps the root `package.json` and lockfile entry, so the two workspace
+manifests and their lockfile entries are `extra-files` in
+`release-please-config.json`; the release refuses a tag that any of the three
+`package.json` files disagrees with.
 
 **Releases are deliberately infrequent.** The release PR accumulates and sits open
 until someone decides to ship — merging to `main` does not release. Nothing forces
@@ -290,7 +332,7 @@ quietly.
   repository.
 - **The built `src/version.generated.ts` carries the pinned plugin version**, so a
   broken generator fails the release rather than a user's build.
-- **The GitHub Release stays a draft until its VSIX is attached**, so
+- **The GitHub Release stays a draft until all three VSIXes are attached**, so
   `/releases/latest` never points at a version whose asset has not uploaded.
 
 Marketplace publishing runs in parallel with attaching the asset — the two

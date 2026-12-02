@@ -41,3 +41,7 @@ plugin-version.json
 # how .vscodeignore expresses this — order matters, keep the `!` lines last.
 preview-harness/**
 !preview-harness/fixtures/spatial-scene/**
+
+# The Compose UI Builder and Compose Preview Simulator extensions, each packaged
+# into its own VSIX from its own directory (`npm run package:all`).
+packages/**

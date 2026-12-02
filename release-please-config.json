@@ -6,6 +6,12 @@
       "release-type": "node",
       "package-name": "compose-preview",
       "include-component-in-tag": false,
+      "extra-files": [
+        { "type": "json", "path": "packages/ui-builder/package.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "packages/simulator/package.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "package-lock.json", "jsonpath": "$.packages['packages/ui-builder'].version" },
+        { "type": "json", "path": "package-lock.json", "jsonpath": "$.packages['packages/simulator'].version" }
+      ],
       "changelog-path": "CHANGELOG.md",
       "draft": true,
       "prerelease": false,

@@ -1,4 +1,10 @@
-# Builds the VSIX for a tag and publishes it to both extension marketplaces.
+# Builds the VSIXes for a tag and publishes them to both extension marketplaces.
+#
+# One tag ships three extensions on one version, the way compose-preview-ide
+# ships its UI Builder and Simulator plugins together: Compose Preview (the repo
+# root), Compose UI Builder (packages/ui-builder) and Compose Preview Simulator
+# (packages/simulator). release-please bumps all three package.json files in the
+# release commit (`extra-files` in release-please-config.json).
 #
 # Split out from yschimke/compose-ai-tools' release.yml, which used to build and
 # publish this extension as one asset among many (CLI, MCP server, Gradle plugin,
@@ -55,7 +61,7 @@ env:
 
 jobs:
   build:
-    name: Build VSIX
+    name: Build VSIXes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,23 +115,32 @@ jobs:
       # would publish a VSIX whose version is not the one in the repository.
       # `$TAG_NAME` comes from env, never templated into the script: the tag is
       # attacker-influenceable through the dispatch input.
-      - name: Check the tag matches package.json
+      - name: Check the tag matches every package.json
         run: |
           set -euo pipefail
           want="${TAG_NAME#v}"
-          have="$(node -e 'process.stdout.write(require("./package.json").version)')"
-          if [ "$want" != "$have" ]; then
-            echo "::error::tag $TAG_NAME implies version $want but package.json says $have. Cut the tag from a release-please commit, or fix the tag."
-            exit 1
-          fi
-          echo "version $have"
+          for manifest in package.json packages/ui-builder/package.json packages/simulator/package.json; do
+            have="$(node -e 'process.stdout.write(require("./" + process.argv[1]).version)' "$manifest")"
+            if [ "$want" != "$have" ]; then
+              echo "::error::tag $TAG_NAME implies version $want but $manifest says $have. Cut the tag from a release-please commit, or fix the tag."
+              exit 1
+            fi
+            echo "$manifest: version $have"
+          done
 
       # Do NOT set PLUGIN_VERSION. It is the *plugin* coordinate baked into
       # BUNDLED_PLUGIN_VERSION, and it comes from plugin-version.json — not from
       # this repository's tag, which is the extension's own version now. The
       # upstream job set it from the tag because there they were the same number.
-      - name: Build VSIX
-        run: npm run package
+      - name: Build VSIXes
+        run: |
+          set -euo pipefail
+          npm run package:all
+          mkdir dist
+          mv ./*.vsix packages/*/*.vsix dist/
+          ls -l dist
+          count="$(ls dist/*.vsix | wc -l)"
+          [ "$count" -eq 3 ] || { echo "::error::expected 3 VSIXes, built $count"; exit 1; }
 
       # `npm run package` regenerated src/version.generated.ts from the pin.
       # Confirm what actually got compiled, so a broken generator surfaces here
@@ -141,7 +156,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vsix
-          path: "*.vsix"
+          path: dist/*.vsix
           if-no-files-found: error
           retention-days: 7
 
@@ -154,7 +169,7 @@ jobs:
   # marketplace publishing, which runs in parallel — the two distribution
   # channels are independent and neither should block the other.
   attach:
-    name: Attach VSIX and publish the release
+    name: Attach VSIXes and publish the release
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -167,21 +182,20 @@ jobs:
         with:
           name: vsix
           path: dist
-      - name: Upload the VSIX
+      - name: Upload the VSIXes
         run: |
           set -euo pipefail
-          vsix="$(ls dist/*.vsix)"
-          echo "attaching $vsix to $TAG_NAME"
-          # --clobber so a re-run replaces the asset instead of failing on it.
-          gh release upload "$TAG_NAME" "$vsix" --clobber
+          echo "attaching $(ls dist/*.vsix | xargs) to $TAG_NAME"
+          # --clobber so a re-run replaces the assets instead of failing on them.
+          gh release upload "$TAG_NAME" dist/*.vsix --clobber
       - name: Publish the release (un-draft + mark latest)
         run: |
           set -euo pipefail
           # Re-read from the API rather than trusting the upload step: this is
           # the check that keeps a release from going live without its asset.
           count="$(gh release view "$TAG_NAME" --json assets --jq '[.assets[] | select(.name | endswith(".vsix"))] | length')"
-          if [ "$count" -eq 0 ]; then
-            echo "::error::no .vsix asset on $TAG_NAME — leaving it as a draft"
+          if [ "$count" -ne 3 ]; then
+            echo "::error::$count of 3 .vsix assets on $TAG_NAME — leaving it as a draft"
             exit 1
           fi
           gh release edit "$TAG_NAME" --draft=false --latest
@@ -222,17 +236,23 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           set -o pipefail
-          vsix=$(ls dist/*.vsix)
-          echo "Publishing $vsix to VS Code Marketplace"
-          if ! output=$(npx --yes @vscode/vsce@^3 publish --packagePath "$vsix" 2>&1); then
-            printf '%s\n' "$output"
-            if printf '%s' "$output" | grep -qiE "already.*published|already exists"; then
-              echo "Version already on VS Code Marketplace — treating as success."
-              exit 0
+          # Every VSIX is tried even when one fails, so a re-run only has the
+          # failures left to do; "already published" counts as success.
+          failed=0
+          for vsix in dist/*.vsix; do
+            echo "Publishing $vsix to VS Code Marketplace"
+            if ! output=$(npx --yes @vscode/vsce@^3 publish --packagePath "$vsix" 2>&1); then
+              printf '%s\n' "$output"
+              if printf '%s' "$output" | grep -qiE "already.*published|already exists"; then
+                echo "$vsix is already on VS Code Marketplace — treating as success."
+                continue
+              fi
+              failed=1
+              continue
             fi
-            exit 1
-          fi
-          printf '%s\n' "$output"
+            printf '%s\n' "$output"
+          done
+          exit "$failed"
       - name: Publish to Open VSX
         # Run even if the Marketplace step failed — the two registries are
         # independent, so a bad PAT or an outage on one must not silently skip
@@ -243,14 +263,18 @@ jobs:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
           set -o pipefail
-          vsix=$(ls dist/*.vsix)
-          echo "Publishing $vsix to Open VSX"
-          if ! output=$(npx --yes ovsx@^0.10 publish "$vsix" 2>&1); then
-            printf '%s\n' "$output"
-            if printf '%s' "$output" | grep -qiE "already.*published|already exists"; then
-              echo "Version already on Open VSX — treating as success."
-              exit 0
+          failed=0
+          for vsix in dist/*.vsix; do
+            echo "Publishing $vsix to Open VSX"
+            if ! output=$(npx --yes ovsx@^0.10 publish "$vsix" 2>&1); then
+              printf '%s\n' "$output"
+              if printf '%s' "$output" | grep -qiE "already.*published|already exists"; then
+                echo "$vsix is already on Open VSX — treating as success."
+                continue
+              fi
+              failed=1
+              continue
             fi
-            exit 1
-          fi
-          printf '%s\n' "$output"
+            printf '%s\n' "$output"
+          done
+          exit "$failed"

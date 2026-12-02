@@ -211,15 +211,51 @@ describe("Compose Preview lifecycle", () => {
         );
     });
 
-    it("registers the device picker and simulator stop commands on activation", async () => {
+    it("registers the device picker on activation", async () => {
         const commands = await vscode.commands.getCommands(true);
         assert.ok(
             commands.includes("composePreview.selectDevice"),
             "composePreview.selectDevice must be registered",
         );
-        assert.ok(
-            commands.includes("composePreview.stopSimulators"),
-            "composePreview.stopSimulators must be registered",
+    });
+
+    it("loads beside the split-out UI Builder and Simulator extensions", async () => {
+        const simulator = vscode.extensions.getExtension<{
+            apiVersion: number;
+            profiles: { id: string }[];
+        }>("yuri-schimke.compose-preview-simulator");
+        assert.ok(simulator, "the simulator extension is side-loaded");
+        const simulatorApi = await simulator.activate();
+        assert.strictEqual(simulatorApi.apiVersion, 1);
+        assert.deepStrictEqual(
+            simulatorApi.profiles.map((p) => p.id),
+            ["phone", "wear"],
+        );
+
+        const uiBuilder = vscode.extensions.getExtension(
+            "yuri-schimke.compose-ui-builder",
+        );
+        assert.ok(uiBuilder, "the UI Builder extension is side-loaded");
+        await uiBuilder.activate();
+
+        // Each command is registered by the one extension that declares it;
+        // a second registration would have thrown during activation.
+        const commands = await vscode.commands.getCommands(true);
+        for (const command of [
+            "composePreview.stopSimulators",
+            "composePreview.simulator.startPhone",
+            "composePreview.uiBuilder.newDesign",
+        ]) {
+            assert.ok(commands.includes(command), `${command} is registered`);
+        }
+
+        const preview = vscode.extensions.getExtension<{
+            connectSimulator(): Promise<number | null>;
+        }>("yuri-schimke.compose-preview");
+        assert.strictEqual(
+            await preview!.exports.connectSimulator(),
+            1,
+            "Compose Preview binds the simulator's API",
         );
     });
 });

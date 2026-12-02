@@ -128,6 +128,11 @@ async function main(): Promise<void> {
             extensionDevelopmentPath,
             fakeGradleExtensionPath,
             fakeKotlinLanguagePath,
+            // The extensions split out of this one load beside it, as they do
+            // for a user who installs all three: a command or setting declared
+            // twice, or a broken simulator handshake, fails here.
+            path.join(extensionDevelopmentPath, "packages", "ui-builder"),
+            path.join(extensionDevelopmentPath, "packages", "simulator"),
         ],
         extensionTestsPath,
         // CI-friendly launch args:

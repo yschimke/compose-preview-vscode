@@ -1,0 +1,8 @@
+src/**
+out/test/**
+**/*.map
+**/*.ts
+tsconfig.json
+.mocharc.json
+node_modules/**
+*.vsix

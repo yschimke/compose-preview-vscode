@@ -10,7 +10,8 @@
 //
 // The TextDocument is the design (see uiBuilderSync.ts), and the Wasm editor
 // talks to this file over its host bridge (compose-ui-builder
-// `HostBridgeApp.kt`). Early access: behind `composePreview.earlyFeatures.enabled`.
+// `HostBridgeApp.kt`). Shipped as its own extension, split from Compose Preview the
+// way compose-preview-ide splits its plugins; installing it is the opt-in.
 
 import * as crypto from "crypto";
 import * as fs from "fs/promises";
@@ -58,7 +59,6 @@ type FromEditor =
     | { type: "compose-ui-builder/open-link"; url: string }
     | { type: "compose-ui-builder/generated-code"; kotlin: string }
     | { type: typeof UI_BUILDER_PAGE_ERROR_MESSAGE; message: string }
-    | { type: "compose-preview/ui-builder-enable-early-features" }
     | { type: "compose-preview/ui-builder-open-as-text" };
 
 /**
@@ -74,12 +74,6 @@ export class UiBuilderHost {
         private readonly globalStorageUri: vscode.Uri,
         readonly log: (message: string) => void,
     ) {}
-
-    earlyFeaturesEnabled(): boolean {
-        return vscode.workspace
-            .getConfiguration("composePreview")
-            .get<boolean>("earlyFeatures.enabled", false);
-    }
 
     /** Forgets the archive, after `webDistPath` changes or a failed resolve. */
     reset(): void {
@@ -358,11 +352,6 @@ export class UiBuilderEditorProvider
 
     private async load(session: UiBuilderSession): Promise<void> {
         const webview = session.panel.webview;
-        if (!this.host.earlyFeaturesEnabled()) {
-            webview.options = { enableScripts: true };
-            webview.html = earlyAccessHtml(webview.cspSource);
-            return;
-        }
         try {
             await this.host.loadEditor(webview, "editor");
         } catch (error) {
@@ -417,16 +406,6 @@ export class UiBuilderEditorProvider
                 break;
             case UI_BUILDER_PAGE_ERROR_MESSAGE:
                 this.host.log(`[ui-builder] page error: ${message.message}`);
-                break;
-            case "compose-preview/ui-builder-enable-early-features":
-                await vscode.workspace
-                    .getConfiguration("composePreview")
-                    .update(
-                        "earlyFeatures.enabled",
-                        true,
-                        vscode.ConfigurationTarget.Global,
-                    );
-                await this.load(session);
                 break;
             case "compose-preview/ui-builder-open-as-text":
                 await vscode.commands.executeCommand(
@@ -575,20 +554,6 @@ async function pickTemplate(): Promise<DesignTemplate | undefined> {
         { title: "New UI Builder design", placeHolder: "Start from…" },
     );
     return picked?.template;
-}
-
-function earlyAccessHtml(cspSource: string): string {
-    const nonce = crypto.randomBytes(16).toString("base64");
-    return messagePage(
-        nonce,
-        cspSource,
-        `<h2>Compose UI Builder is in early access</h2>
-<p>This file is a Compose UI Builder design. The visual editor is one of Compose Preview's early features, and they are switched off.</p>
-<p><button id="enable">Enable early features</button> <button id="text" class="secondary">Open as text</button></p>`,
-        `const vscode = acquireVsCodeApi();
-document.getElementById("enable").onclick = () => vscode.postMessage({ type: "compose-preview/ui-builder-enable-early-features" });
-document.getElementById("text").onclick = () => vscode.postMessage({ type: "compose-preview/ui-builder-open-as-text" });`,
-    );
 }
 
 function failureHtml(message: string): string {
