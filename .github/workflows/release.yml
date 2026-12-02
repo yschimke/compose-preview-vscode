@@ -66,9 +66,9 @@ jobs:
       # and a poisoned cache from an unrelated branch or run could influence the
       # installed dependency tree (zizmor: cache-poisoning). `npm ci` on a clean
       # runner is fast enough for a once-per-release job.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.13.1
+          node-version: 26.14.0
           package-manager-cache: false
 
       # Fail before building rather than after publishing. A VSIX whose pin names
@@ -212,9 +212,9 @@ jobs:
         with:
           name: vsix
           path: dist
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.13.1
+          node-version: 26.14.0
           package-manager-cache: false
       - name: Publish to VS Code Marketplace
         env:
