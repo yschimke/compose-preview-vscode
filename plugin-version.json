@@ -26,6 +26,6 @@
         "plugin, so scripts/check-daemon-launch-schema.mjs keeps reading it at",
         "`composeAiPlugin`."
     ],
-    "composeAiPlugin": "2.104.0",
-    "composePreviewDaemon": "3.29.1"
+    "composeAiPlugin": "2.109.0",
+    "composePreviewDaemon": "3.30.0"
 }
