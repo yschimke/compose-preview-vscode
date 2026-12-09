@@ -74,7 +74,7 @@ jobs:
       # runner is fast enough for a once-per-release job.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
           package-manager-cache: false
 
       # Fail before building rather than after publishing. A VSIX whose pin names
@@ -228,7 +228,7 @@ jobs:
           path: dist
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.14.0
+          node-version: 26.15.0
           package-manager-cache: false
       - name: Publish to VS Code Marketplace
         env:
