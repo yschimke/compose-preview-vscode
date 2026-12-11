@@ -2,7 +2,7 @@
     "name": "compose-preview-simulator",
     "displayName": "Compose Preview Simulator",
     "description": "Run Compose Preview Simulator phone and Wear devices from VS Code, backed by the compose-preview CLI.",
-    "version": "1.52.0",
+    "version": "1.53.0",
     "publisher": "yuri-schimke",
     "license": "Apache-2.0",
     "icon": "media/icon.png",
