@@ -64,14 +64,14 @@
     "history-a11y-diff.dark.png": {
       "fixture": "history-a11y-diff",
       "theme": "dark",
-      "sha256": "fdf94c9a43f39d181e1b5c3f08b2bbe0bf442fd09d68e075fdc3aef36178dca5",
-      "size": 46341
+      "sha256": "3bf134eb479960f8cafce7efc0574ff8b744d1a6a3adc46692773818e0afcd69",
+      "size": 46519
     },
     "history-a11y-diff.light.png": {
       "fixture": "history-a11y-diff",
       "theme": "light",
-      "sha256": "757812c93f5bfd7035260f474042eeaac16605e1f6746a45454d7cc8bbf2bafb",
-      "size": 45771
+      "sha256": "ee11378d6b5ba6cbcab41b3fc506cdce32899586fdddb0dbf36efde8513a065f",
+      "size": 45944
     },
     "history-diff.dark.png": {
       "fixture": "history-diff",
@@ -88,38 +88,38 @@
     "history-semantics-diff.dark.png": {
       "fixture": "history-semantics-diff",
       "theme": "dark",
-      "sha256": "7911e0ed2933d6122c656468ebfbd399bdd2ef99ee133f7a877e959e765e7421",
-      "size": 47870
+      "sha256": "bbef6e1aeabbe565f11aa60184f37570fe23fcb3e90d6143c4f7ea61bf301040",
+      "size": 48048
     },
     "history-semantics-diff.light.png": {
       "fixture": "history-semantics-diff",
       "theme": "light",
-      "sha256": "2d44eb892d9b4f8e59c35add243ebfe1c0d087adaa4229bc3d57a0ac35fdde5a",
-      "size": 47266
+      "sha256": "e33f9dafb610eee6916c578a4ffd8586a17d97df438c03e45dfb518e8694f63a",
+      "size": 47435
     },
     "history-source-ref.dark.png": {
       "fixture": "history-source-ref",
       "theme": "dark",
-      "sha256": "b606d697b13eed4d8b9dba98542481c5f329962a5ff3408d8b8f3c15f4d2fbc0",
-      "size": 21722
+      "sha256": "6fb1f86ad237686d964e7b1c62c490dca319056ba0cd18a98b9b2312f737fcaa",
+      "size": 21886
     },
     "history-source-ref.light.png": {
       "fixture": "history-source-ref",
       "theme": "light",
-      "sha256": "73c672ea30a0d4e66c2350c88dbc19ee928c69aae90934728958e201306d2b98",
-      "size": 21104
+      "sha256": "04c172cf6473a67fa85e97e680b9f4e1cf2f9cb465a0a7e17c9f6d8bcaedb8c3",
+      "size": 21251
     },
     "history-theme-diff.dark.png": {
       "fixture": "history-theme-diff",
       "theme": "dark",
-      "sha256": "d88f45038749c271f3efe993c8a68cc188ba9a702df2c35b6a42dd1b1d628ed3",
-      "size": 55503
+      "sha256": "428375bd99e87d60d627463def2f32ceca1c11c20a3471992d5ba420ba50bd67",
+      "size": 55682
     },
     "history-theme-diff.light.png": {
       "fixture": "history-theme-diff",
       "theme": "light",
-      "sha256": "d63f53616d1e4a3a013c48609fe6cead49659fb4323a72354c046f5120bc684e",
-      "size": 54924
+      "sha256": "6ee22ae1bb3506150610cb437eb015f83d9d7fbcf20716d5025be0cc9059d6d7",
+      "size": 55101
     },
     "inspection-tree.dark.png": {
       "fixture": "inspection-tree",
