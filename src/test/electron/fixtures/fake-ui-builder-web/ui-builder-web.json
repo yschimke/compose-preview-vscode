@@ -1,0 +1,5 @@
+{
+    "schema": "compose-ui-builder-web/v1",
+    "version": "0.0.0-electron-test",
+    "hostBridge": 1
+}
