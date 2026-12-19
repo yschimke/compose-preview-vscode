@@ -132,7 +132,7 @@ jobs:
           manifest-file: .release-please-manifest.json
           skip-github-release: true
 
-      - uses: yschimke/renovate-config/.github/actions/release-please-guard@main # zizmor: ignore[unpinned-uses]
+      - uses: yschimke/renovate-config/.github/actions/release-please-guard@67c0b19af9f92c7e4744f425004c5af5aa0a2291 # main
         if: ${{ !cancelled() }}
         with:
           outcome: ${{ steps.release-please.outcome }}
