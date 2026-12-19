@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.53.0](https://github.com/yschimke/compose-preview-vscode/compare/v1.52.0...v1.53.0) (2026-12-11)
+
+
+### Features
+
+* split the UI Builder and simulator into their own extensions ([#154](https://github.com/yschimke/compose-preview-vscode/issues/154)) ([9e6feda](https://github.com/yschimke/compose-preview-vscode/commit/9e6feda5ec7ed43a94adb1a828ef9967a55b9967))
+
 ## [1.52.0](https://github.com/yschimke/compose-preview-vscode/compare/v1.51.4...v1.52.0) (2026-11-28)
 
 

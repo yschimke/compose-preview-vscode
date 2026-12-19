@@ -2,7 +2,7 @@
     "name": "compose-ui-builder",
     "displayName": "Compose UI Builder",
     "description": "Design Compose screens and Wear widgets visually: a .uid editor with Design Layers and a live Design Preview.",
-    "version": "1.52.0",
+    "version": "1.53.0",
     "publisher": "yuri-schimke",
     "license": "Apache-2.0",
     "icon": "media/icon.png",
