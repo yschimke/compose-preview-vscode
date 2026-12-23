@@ -366,7 +366,7 @@
     },
     "overrides": {
         "qs": "6.17.2",
-        "serialize-javascript": "7.1.5"
+        "serialize-javascript": "7.1.6"
     },
     "dependencies": {
         "three": "0.187.0"
